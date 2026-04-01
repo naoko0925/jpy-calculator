@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="為替" />
+<meta name="theme-color" content="#f5f4f0" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>JPY 為替計算機</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.09);
+    --text: #1a1a1a;
+    --text2: #888;
+    --text3: #bbb;
+    --blue: #1a6ef5;
+    --blue-bg: #e8f0fe;
+    --red: #d93025;
+    --red-bg: #fce8e6;
+    --radius: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --surface: #2c2c2e;
+      --border: rgba(255,255,255,0.09);
+      --text: #f2f2f7;
+      --text2: #98989f;
+      --text3: #636366;
+      --blue: #4a9eff;
+      --blue-bg: #1c2f4a;
+      --red: #ff6b6b;
+      --red-bg: #3a1f1f;
+    }
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    font-family: -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  .app {
+    min-height: 100vh;
+    padding: calc(var(--safe-top) + 56px) 16px calc(var(--safe-bot) + 24px);
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--bg);
+    padding: calc(var(--safe-top) + 12px) 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 100;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .nav-title { font-size: 17px; font-weight: 600; color: var(--text); }
+  .nav-btn {
+    font-size: 14px;
+    color: var(--blue);
+    background: none;
+    border: none;
+    padding: 6px 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .input-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 0.5px solid var(--border);
+  }
+  .ccy-badge {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .amount-input {
+    flex: 1;
+    font-size: 34px;
+    font-weight: 600;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    outline: none;
+    text-align: right;
+    min-width: 0;
+    font-family: inherit;
+    -webkit-appearance: none;
+  }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    border: 0.5px solid var(--border);
+  }
+  .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .card-flag { font-size: 24px; line-height: 1; }
+  .card-info { flex: 1; }
+  .card-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .card-subrate { font-size: 12px; color: var(--text3); margin-top: 1px; }
+  .card-subrate b { color: var(--blue); font-weight: 500; }
+
+  .fee-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 4px 6px 4px 12px;
+    margin-bottom: 14px;
+  }
+  .fee-label { font-size: 13px; color: var(--text2); flex: 1; }
+  .fee-stepper { display: flex; align-items: center; gap: 4px; }
+  .fee-btn {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    color: var(--blue);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-family: inherit;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .fee-btn:active { opacity: 0.6; }
+  .fee-val {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    min-width: 48px;
+    text-align: center;
+  }
+
+  .results { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .result-box { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+  .result-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .result-val { font-size: 20px; font-weight: 600; color: var(--text); word-break: break-all; line-height: 1.2; }
+  .result-val.fee { color: var(--red); }
+  .diff-badge {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 11px;
+    background: var(--red-bg);
+    color: var(--red);
+    border-radius: 6px;
+    padding: 2px 7px;
+  }
+
+  .reverse-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    border: 0.5px solid var(--border);
+  }
+  .reverse-title { font-size: 12px; color: var(--text2); margin-bottom: 12px; }
+  .reverse-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rev-item { text-align: center; }
+  .rev-ccy { font-size: 11px; color: var(--text3); margin-bottom: 3px; }
+  .rev-val { font-size: 15px; font-weight: 600; color: var(--text); }
+  .rev-fee { font-size: 11px; color: var(--red); margin-top: 2px; }
+
+  .status { font-size: 11px; color: var(--text3); text-align: center; margin-top: 14px; }
+
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <span class="nav-title">JPY 為替計算機</span>
+  <button class="nav-btn" onclick="fetchRates()">更新</button>
+</div>
+
+<div class="app">
+  <div class="input-card">
+    <span class="ccy-badge">JPY 円</span>
+    <input class="amount-input" type="number" inputmode="numeric" id="jpyInput" value="10000" oninput="convert()" />
+  </div>
+
+  <div class="cards">
+    <!-- SGD -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-flag">🇸🇬</span>
+        <div class="card-info">
+          <div class="card-name">シンガポールドル</div>
+          <div class="card-subrate">1 JPY = <b id="rate-SGD">—</b> SGD</div>
+        </div>
+      </div>
+      <div class="fee-row">
+        <span class="fee-label">手数料</span>
+        <div class="fee-stepper">
+          <button class="fee-btn" onclick="stepFee('SGD',-0.5)">−</button>
+          <span class="fee-val" id="feeVal-SGD">3.0%</span>
+          <button class="fee-btn" onclick="stepFee('SGD',0.5)">+</button>
+        </div>
+      </div>
+      <div class="results">
+        <div class="result-box">
+          <div class="result-label">レート通り</div>
+          <div class="result-val" id="base-SGD">—</div>
+        </div>
+        <div class="result-box">
+          <div class="result-label">手数料込み</div>
+          <div class="result-val fee" id="amt-SGD">—</div>
+          <span class="diff-badge" id="diff-SGD"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MYR -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-flag">🇲🇾</span>
+        <div class="card-info">
+          <div class="card-name">マレーシアリンギット</div>
+          <div class="card-subrate">1 JPY = <b id="rate-MYR">—</b> MYR</div>
+        </div>
+      </div>
+      <div class="fee-row">
+        <span class="fee-label">手数料</span>
+        <div class="fee-stepper">
+          <button class="fee-btn" onclick="stepFee('MYR',-0.5)">−</button>
+          <span class="fee-val" id="feeVal-MYR">3.0%</span>
+          <button class="fee-btn" onclick="stepFee('MYR',0.5)">+</button>
+        </div>
+      </div>
+      <div class="results">
+        <div class="result-box">
+          <div class="result-label">レート通り</div>
+          <div class="result-val" id="base-MYR">—</div>
+        </div>
+        <div class="result-box">
+          <div class="result-label">手数料込み</div>
+          <div class="result-val fee" id="amt-MYR">—</div>
+          <span class="diff-badge" id="diff-MYR"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHP -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-flag">🇵🇭</span>
+        <div class="card-info">
+          <div class="card-name">フィリピンペソ</div>
+          <div class="card-subrate">1 JPY = <b id="rate-PHP">—</b> PHP</div>
+        </div>
+      </div>
+      <div class="fee-row">
+        <span class="fee-label">手数料</span>
+        <div class="fee-stepper">
+          <button class="fee-btn" onclick="stepFee('PHP',-0.5)">−</button>
+          <span class="fee-val" id="feeVal-PHP">3.0%</span>
+          <button class="fee-btn" onclick="stepFee('PHP',0.5)">+</button>
+        </div>
+      </div>
+      <div class="results">
+        <div class="result-box">
+          <div class="result-label">レート通り</div>
+          <div class="result-val" id="base-PHP">—</div>
+        </div>
+        <div class="result-box">
+          <div class="result-label">手数料込み</div>
+          <div class="result-val fee" id="amt-PHP">—</div>
+          <span class="diff-badge" id="diff-PHP"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="reverse-card">
+    <div class="reverse-title">逆換算：各通貨 100 単位 → 円</div>
+    <div class="reverse-grid">
+      <div class="rev-item">
+        <div class="rev-ccy">100 SGD</div>
+        <div class="rev-val" id="rev-SGD">—</div>
+        <div class="rev-fee" id="rev-fee-SGD"></div>
+      </div>
+      <div class="rev-item">
+        <div class="rev-ccy">100 MYR</div>
+        <div class="rev-val" id="rev-MYR">—</div>
+        <div class="rev-fee" id="rev-fee-MYR"></div>
+      </div>
+      <div class="rev-item">
+        <div class="rev-ccy">100 PHP</div>
+        <div class="rev-val" id="rev-PHP">—</div>
+        <div class="rev-fee" id="rev-fee-PHP"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">レート取得中...</div>
+</div>
+
+<script>
+let rates = {};
+const fees = { SGD: 3.0, MYR: 3.0, PHP: 3.0 };
+const decimals = { SGD: 2, MYR: 2, PHP: 0 };
+
+function fmt(n, dec) {
+  if (isNaN(n)) return '—';
+  return n.toLocaleString('ja-JP', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function stepFee(c, delta) {
+  fees[c] = Math.max(0, Math.min(30, fees[c] + delta));
+  fees[c] = Math.round(fees[c] * 10) / 10;
+  document.getElementById('feeVal-' + c).textContent = fees[c].toFixed(1) + '%';
+  convert();
+}
+
+function convert() {
+  const jpy = parseFloat(document.getElementById('jpyInput').value) || 0;
+  ['SGD','MYR','PHP'].forEach(c => {
+    if (!rates[c]) return;
+    const rate = rates[c];
+    const fee = fees[c];
+    const dec = decimals[c];
+    const base = jpy * rate;
+    const withFee = base * (1 - fee / 100);
+    const diff = base - withFee;
+
+    document.getElementById('base-' + c).textContent = fmt(base, dec) + ' ' + c;
+    document.getElementById('amt-' + c).textContent = fmt(withFee, dec) + ' ' + c;
+    document.getElementById('rate-' + c).textContent = rate.toFixed(4);
+
+    const diffEl = document.getElementById('diff-' + c);
+    if (fee > 0) {
+      diffEl.textContent = '−' + fmt(diff, dec) + ' ' + c;
+      diffEl.style.display = 'inline-block';
+    } else {
+      diffEl.style.display = 'none';
+    }
+
+    const rev = 100 / rate;
+    const revFee = rev * (1 + fee / 100);
+    document.getElementById('rev-' + c).textContent = '¥' + fmt(rev, 0);
+    const revFeeEl = document.getElementById('rev-fee-' + c);
+    if (fee > 0) {
+      revFeeEl.textContent = '込 ¥' + fmt(revFee, 0);
+    } else {
+      revFeeEl.textContent = '';
+    }
+  });
+}
+
+async function fetchRates() {
+  document.getElementById('status').textContent = 'レート取得中...';
+  try {
+    const res = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json');
+    const data = await res.json();
+    const r = data.jpy;
+    rates = { SGD: r.sgd, MYR: r.myr, PHP: r.php };
+    convert();
+    const d = new Date(data.date || Date.now());
+    document.getElementById('status').textContent = `最終更新: ${d.toLocaleDateString('ja-JP')}`;
+  } catch(e) {
+    document.getElementById('status').textContent = 'オフライン — 前回のレートを使用中';
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+fetchRates();
+</script>
+</body>
+</html>
